@@ -3,8 +3,11 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
 
-  <!-- Package versions are added centrally as each phase references them
-       (OpenTelemetry SDK + exporters, Npgsql, etc.). -->
-  <ItemGroup>
+  <ItemGroup Label="Data">
+    <PackageVersion Include="Npgsql" Version="10.0.3" />
+    <PackageVersion Include="Npgsql.DependencyInjection" Version="10.0.3" />
   </ItemGroup>
+
+  <!-- OpenTelemetry SDK + exporters added centrally in phase 2. -->
+
 </Project>
