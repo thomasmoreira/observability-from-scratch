@@ -49,6 +49,7 @@ app.MapPost("/orders", async (
     }
 
     var orderId = await Database.CreateOrderAsync(db, body.Sku, body.Quantity, ct);
+    DemoTelemetry.OrdersCreated.Add(1);
     return Results.Created($"/orders/{orderId}", new { orderId });
 });
 

@@ -1,3 +1,4 @@
+using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 
@@ -22,6 +23,13 @@ internal static class Observability
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation()
                 .AddSource("Npgsql") // Npgsql emits DB spans under this ActivitySource natively
+                .AddOtlpExporter())
+            .WithMetrics(metrics => metrics
+                // RED comes from the ASP.NET `http.server.request.duration` histogram.
+                .AddAspNetCoreInstrumentation()
+                .AddHttpClientInstrumentation()
+                .AddRuntimeInstrumentation()
+                .AddMeter(DemoTelemetry.Meter.Name)
                 .AddOtlpExporter());
 
         return services;

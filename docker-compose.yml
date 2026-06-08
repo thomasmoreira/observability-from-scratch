@@ -31,6 +31,7 @@ services:
     environment:
       ConnectionStrings__Postgres: "Host=postgres;Database=obs;Username=obs;Password=obs"
       OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4317"
+      OTEL_METRIC_EXPORT_INTERVAL: "5000" # export metrics every 5s (snappier demo than the 60s default)
     ports:
       - "8080:8080"
 
@@ -52,6 +53,18 @@ services:
     ports:
       - "3200:3200" # Tempo API (inspeção/queries)
 
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    container_name: obs-prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - otel-collector
+
   grafana:
     image: grafana/grafana:11.4.0
     container_name: obs-grafana
@@ -61,7 +74,9 @@ services:
       GF_AUTH_DISABLE_LOGIN_FORM: "true"
     volumes:
       - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports:
       - "3000:3000"
     depends_on:
       - tempo
+      - prometheus
