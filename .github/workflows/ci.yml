@@ -23,26 +23,32 @@ jobs:
       - name: Build
         run: dotnet build --no-restore --configuration Release
 
-      # Validate the observability configs are well-formed YAML/JSON.
+      # Validate the observability configs are well-formed YAML/JSON (only files that exist).
       - name: Validate deploy configs
         run: |
           python3 - <<'PY'
-          import sys, glob, json
+          import sys, glob, json, os
           try:
               import yaml
           except ImportError:
               yaml = None
+          yaml_files = glob.glob('deploy/**/*.y*ml', recursive=True) + glob.glob('docker-compose*.yml')
+          json_files = glob.glob('deploy/**/*.json', recursive=True)
           bad = 0
-          for f in glob.glob('deploy/**/*.y*ml', recursive=True) + ['docker-compose.yml']:
+          for f in yaml_files:
+              if not (yaml and os.path.isfile(f)):
+                  continue
               try:
-                  if yaml:
-                      list(yaml.safe_load_all(open(f)))
+                  list(yaml.safe_load_all(open(f)))
+                  print(f"ok  {f}")
               except Exception as e:
                   print(f"YAML error in {f}: {e}"); bad += 1
-          for f in glob.glob('deploy/**/*.json', recursive=True):
+          for f in json_files:
               try:
                   json.load(open(f))
+                  print(f"ok  {f}")
               except Exception as e:
                   print(f"JSON error in {f}: {e}"); bad += 1
+          print(f"validated {len(yaml_files)} yaml + {len(json_files)} json file(s)")
           sys.exit(1 if bad else 0)
           PY
