@@ -1,3 +1,4 @@
+using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
@@ -14,6 +15,12 @@ internal static class Observability
     /// </summary>
     public static IServiceCollection AddObservability(this IServiceCollection services)
     {
+        services.Configure<OpenTelemetryLoggerOptions>(o =>
+        {
+            o.IncludeFormattedMessage = true;
+            o.IncludeScopes = true;
+        });
+
         services.AddOpenTelemetry()
             .ConfigureResource(resource => resource.AddService(
                 serviceName: DemoTelemetry.ServiceName,
@@ -30,6 +37,9 @@ internal static class Observability
                 .AddHttpClientInstrumentation()
                 .AddRuntimeInstrumentation()
                 .AddMeter(DemoTelemetry.Meter.Name)
+                .AddOtlpExporter())
+            .WithLogging(logging => logging
+                // ILogger logs become OTLP, carrying the current trace_id/span_id automatically.
                 .AddOtlpExporter());
 
         return services;
