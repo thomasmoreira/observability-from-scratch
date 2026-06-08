@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.git/
+**/.github/
+**/*.user
+docker-compose*.yml
+README.md
+docs/
+deploy/
+load/

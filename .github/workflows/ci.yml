@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --no-restore --configuration Release
+
+      # Validate the observability configs are well-formed YAML/JSON.
+      - name: Validate deploy configs
+        run: |
+          python3 - <<'PY'
+          import sys, glob, json
+          try:
+              import yaml
+          except ImportError:
+              yaml = None
+          bad = 0
+          for f in glob.glob('deploy/**/*.y*ml', recursive=True) + ['docker-compose.yml']:
+              try:
+                  if yaml:
+                      list(yaml.safe_load_all(open(f)))
+              except Exception as e:
+                  print(f"YAML error in {f}: {e}"); bad += 1
+          for f in glob.glob('deploy/**/*.json', recursive=True):
+              try:
+                  json.load(open(f))
+              except Exception as e:
+                  print(f"JSON error in {f}: {e}"); bad += 1
+          sys.exit(1 if bad else 0)
+          PY

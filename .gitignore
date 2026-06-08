@@ -1,0 +1,27 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+*.cache
+
+## IDE
+.vs/
+.vscode/
+.idea/
+*.swp
+
+## Docker
+docker-compose.override.yml
+
+## Observability data volumes (if mounted locally)
+.data/
+
+## Secrets
+appsettings.*.local.json
+*.pfx
+*.key
+
+## OS
+Thumbs.db
+.DS_Store

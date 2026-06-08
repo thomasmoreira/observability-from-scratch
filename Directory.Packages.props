@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <!-- Package versions are added centrally as each phase references them
+       (OpenTelemetry SDK + exporters, Npgsql, etc.). -->
+  <ItemGroup>
+  </ItemGroup>
+</Project>
