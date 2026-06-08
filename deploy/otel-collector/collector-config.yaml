@@ -1,5 +1,5 @@
 # OpenTelemetry Collector — receives OTLP from the app and fans out to the backends.
-# Phase 2 wires the traces pipeline; metrics and logs pipelines are added in later phases.
+# Phase 2: traces -> Tempo. Phase 3: metrics -> Prometheus (scraped from this Collector).
 
 receivers:
   otlp:
@@ -17,6 +17,11 @@ exporters:
     endpoint: tempo:4317
     tls:
       insecure: true
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    # Keep resource attributes (service.name, etc.) as metric labels.
+    resource_to_telemetry_conversion:
+      enabled: true
 
 service:
   pipelines:
@@ -24,3 +29,7 @@ service:
       receivers: [otlp]
       processors: [batch]
       exporters: [otlp/tempo]
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [prometheus]
