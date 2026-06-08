@@ -1,0 +1,32 @@
+# Phase 1: the demo app + its database. The observability stack (OTel Collector, Tempo,
+# Loki, Prometheus, Grafana) is added in later phases.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: obs-postgres
+    environment:
+      POSTGRES_USER: obs
+      POSTGRES_PASSWORD: obs
+      POSTGRES_DB: obs
+    ports:
+      # 5433 on the host to avoid clashing with a local Postgres on 5432.
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U obs"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: src/Api/Dockerfile
+    container_name: obs-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Postgres: "Host=postgres;Database=obs;Username=obs;Password=obs"
+    ports:
+      - "8080:8080"
