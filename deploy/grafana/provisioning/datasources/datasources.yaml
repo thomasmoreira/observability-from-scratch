@@ -1,0 +1,13 @@
+# Provisioned datasources (ADR-005) — Grafana comes up already wired, zero clicks.
+# Loki and Prometheus datasources are added in later phases.
+
+apiVersion: 1
+
+datasources:
+  - name: Tempo
+    type: tempo
+    uid: tempo
+    access: proxy
+    url: http://tempo:3200
+    jsonData:
+      httpMethod: GET

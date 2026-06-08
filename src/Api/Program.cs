@@ -9,6 +9,7 @@ var connectionString = builder.Configuration.GetConnectionString("Postgres")
 
 builder.Services.AddNpgsqlDataSource(connectionString);
 builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection("Demo"));
+builder.Services.AddObservability();
 
 var app = builder.Build();
 
@@ -32,6 +33,11 @@ app.MapPost("/orders", async (
     CancellationToken ct) =>
 {
     var demo = options.Value;
+
+    // A manual business span, nested inside the auto-instrumented HTTP span.
+    using var activity = DemoTelemetry.ActivitySource.StartActivity("create-order");
+    activity?.SetTag("order.sku", body.Sku);
+    activity?.SetTag("order.quantity", body.Quantity);
 
     var delay = int.TryParse(request.Query["delayMs"], out var forced) ? forced : DemoChaos.NextDelayMs(demo);
     await Task.Delay(delay, ct);

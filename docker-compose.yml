@@ -1,5 +1,5 @@
-# Phase 1: the demo app + its database. The observability stack (OTel Collector, Tempo,
-# Loki, Prometheus, Grafana) is added in later phases.
+# Phase 2: app + Postgres + the tracing pipeline (OTel Collector -> Tempo) + Grafana.
+# Loki and Prometheus are added in later phases.
 
 services:
   postgres:
@@ -26,7 +26,42 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      otel-collector:
+        condition: service_started
     environment:
       ConnectionStrings__Postgres: "Host=postgres;Database=obs;Username=obs;Password=obs"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4317"
     ports:
       - "8080:8080"
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.127.0
+    container_name: obs-collector
+    command: ["--config=/etc/otel/collector-config.yaml"]
+    volumes:
+      - ./deploy/otel-collector/collector-config.yaml:/etc/otel/collector-config.yaml:ro
+    depends_on:
+      - tempo
+
+  tempo:
+    image: grafana/tempo:2.6.1
+    container_name: obs-tempo
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    volumes:
+      - ./deploy/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+    ports:
+      - "3200:3200" # Tempo API (inspeção/queries)
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: obs-grafana
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: "Admin"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - tempo
