@@ -1,6 +1,9 @@
 global:
   scrape_interval: 5s
-  evaluation_interval: 5s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
 
 scrape_configs:
   # The Collector's Prometheus exporter exposes the app's OTLP metrics here.
