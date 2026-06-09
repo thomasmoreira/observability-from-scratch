@@ -92,3 +92,17 @@ services:
       - tempo
       - prometheus
       - loki
+
+  # Load generator — does not start by default. Run with:
+  #   docker compose --profile load up k6
+  k6:
+    image: grafana/k6:0.55.0
+    container_name: obs-k6
+    profiles: ["load"]
+    volumes:
+      - ./load:/scripts:ro
+    environment:
+      BASE_URL: "http://api:8080"
+    command: ["run", "/scripts/load-test.js"]
+    depends_on:
+      - api
