@@ -43,6 +43,7 @@ services:
       - ./deploy/otel-collector/collector-config.yaml:/etc/otel/collector-config.yaml:ro
     depends_on:
       - tempo
+      - loki
 
   tempo:
     image: grafana/tempo:2.6.1
@@ -52,6 +53,15 @@ services:
       - ./deploy/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
     ports:
       - "3200:3200" # Tempo API (inspeção/queries)
+
+  loki:
+    image: grafana/loki:3.3.2
+    container_name: obs-loki
+    command: ["-config.file=/etc/loki/loki-config.yaml"]
+    volumes:
+      - ./deploy/loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
+    ports:
+      - "3100:3100" # Loki API (inspeção/queries)
 
   prometheus:
     image: prom/prometheus:v3.1.0
@@ -80,3 +90,4 @@ services:
     depends_on:
       - tempo
       - prometheus
+      - loki

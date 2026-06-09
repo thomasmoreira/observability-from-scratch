@@ -22,6 +22,9 @@ exporters:
     # Keep resource attributes (service.name, etc.) as metric labels.
     resource_to_telemetry_conversion:
       enabled: true
+  otlphttp/loki:
+    # Loki 3.x ingests OTLP at /otlp/v1/logs (the exporter appends /v1/logs).
+    endpoint: http://loki:3100/otlp
 
 service:
   pipelines:
@@ -33,3 +36,7 @@ service:
       receivers: [otlp]
       processors: [batch]
       exporters: [prometheus]
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlphttp/loki]
