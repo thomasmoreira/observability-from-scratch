@@ -1,26 +1,12 @@
 # observability-from-scratch
 
-> Os **três pilares** da observabilidade — traces, métricas e logs — montados **na mão**
-> com OpenTelemetry, **correlacionados numa vidraça só** (Grafana), com **SLO + error
-> budget + alerta de burn-rate** e um **runbook** operável. Sem Aspire — o ponto é entender a mecânica.
+Os três pilares da observabilidade (traces, métricas e logs) montados manualmente com OpenTelemetry e correlacionados no Grafana, com SLO, error budget, alerta de burn-rate e um runbook. Sem Aspire: o objetivo aqui é entender a mecânica que as ferramentas costumam automatizar.
 
 [![CI](https://github.com/thomasmoreira/observability-from-scratch/actions/workflows/ci.yml/badge.svg)](https://github.com/thomasmoreira/observability-from-scratch/actions/workflows/ci.yml)
 
----
+## Visão geral
 
-## A tese
-
-Instrumentar não é "ligar uma lib". Observabilidade de verdade é:
-
-1. Os **3 sinais correlacionados** por `trace_id` — do erro ao trace, do trace aos logs.
-2. Métricas **RED** (Rate, Errors, Duration) que respondem "está ruim?".
-3. Um **SLO + error budget** que diz "o quanto ruim importa" e **quando agir** (burn-rate).
-4. **Operabilidade** — quando o alerta dispara, há um runbook.
-
-## Arquitetura de coleta
-
-A app exporta **um** protocolo (OTLP) para o **Collector**, que faz fan-out. Trocar ou
-adicionar backend é configuração do Collector, não redeploy da app (ADR-001).
+A aplicação exporta um único protocolo (OTLP) para o Collector, que faz o fan-out para os backends. Assim, trocar ou adicionar um backend é configuração do Collector, e não redeploy da aplicação (ADR-001).
 
 ```mermaid
 flowchart LR
@@ -38,46 +24,41 @@ flowchart LR
   k6[k6 load] -->|HTTP| App
 ```
 
-## Os três pilares (e a correlação)
+## Os três pilares
 
 | Pilar | Como | Backend |
 |-------|------|---------|
-| **Traces** | auto-instr (ASP.NET Core, Npgsql) + `ActivitySource` manual; span HTTP → span de DB aninhado | Tempo |
-| **Métricas (RED)** | histograma `http.server.request.duration` → Rate / Errors / Duration por rota | Prometheus |
-| **Logs** | `ILogger` → OTLP, carregando `trace_id`/`span_id` | Loki |
+| Traces | auto-instrumentação (ASP.NET Core, Npgsql) + `ActivitySource` manual; span HTTP com o span de DB aninhado | Tempo |
+| Métricas (RED) | histograma `http.server.request.duration`, virando Rate / Errors / Duration por rota | Prometheus |
+| Logs | `ILogger` → OTLP, carregando `trace_id` e `span_id` | Loki |
 
-No Grafana, os três se ligam: **clicar no `trace_id` de um log de erro abre o trace**;
-de um span, **pular para os logs** daquele request. É a "vidraça única" (ADR-002).
+No Grafana os três se ligam: clicar no `trace_id` de um log de erro abre o trace; a partir de um span, dá para pular para os logs daquele request (ADR-002).
 
-## SLO + error budget
+## SLO e error budget
 
-- **Disponibilidade:** 99,5% de requests não-5xx → error budget 0,5%.
-- **Latência:** 99% das requests < 300ms → error budget 1% (a app usa uma View com bucket em 300ms).
-- **Alerta de burn-rate** multi-janela (Google SRE): `fast` (1h&5m > 14,4× budget → page) e
-  `slow` (6h&30m > 6× budget → ticket). O alerta protege o SLO, não o gráfico.
+- Disponibilidade: 99,5% de requests não-5xx, ou seja, error budget de 0,5%.
+- Latência: 99% das requests abaixo de 300ms (a app usa uma View com bucket em 300ms).
+- Alerta de burn-rate multi-janela (modelo do Google SRE): `fast` (1h e 5m acima de 14,4× o budget, dispara page) e `slow` (6h e 30m acima de 6×, abre ticket). O alerta protege o SLO, não o gráfico.
 
-## Operabilidade (o killer detail)
+## Operabilidade
 
-Quando o pager toca, há um plano: [`docs/runbooks/AvailabilityBurn.md`](docs/runbooks/AvailabilityBurn.md)
-— sintoma, queries PromQL/LogQL prontas, correlação trace↔log, causas prováveis, mitigação, escalonamento.
+Quando o alerta dispara, existe um plano: [`docs/runbooks/AvailabilityBurn.md`](docs/runbooks/AvailabilityBurn.md), com sintoma, queries PromQL/LogQL prontas, correlação trace↔log, causas prováveis, mitigação e escalonamento.
 
-Tudo é **código**: datasources e dashboards do Grafana são **provisionados** (ADR-005);
-configs de Collector/Prometheus/Tempo/Loki versionadas em `deploy/`.
+Tudo é versionado: os datasources e dashboards do Grafana são provisionados (ADR-005), e as configs do Collector, Prometheus, Tempo e Loki ficam em `deploy/`.
 
 ## Como rodar
 
-**Pré-requisitos:** Docker.
+Pré-requisitos: Docker.
 
 ```bash
-# 1) sobe tudo: app + postgres + collector + tempo + loki + prometheus + grafana
+# sobe tudo: app + postgres + collector + tempo + loki + prometheus + grafana
 docker compose up --build -d
 
-# 2) gera carga (3 min) — popula os 3 pilares e os painéis de SLO
+# gera carga por ~3 min, populando os três pilares e os painéis de SLO
 docker compose --profile load up k6
 #   (ou manualmente: curl -X POST localhost:8080/orders -H 'Content-Type: application/json' -d '{"sku":"Keyboard","quantity":1}')
 
-# 3) abra o Grafana
-#    http://localhost:3000  -> dashboards "RED — obs-api" e "SLO & Error Budget — obs-api"
+# abra o Grafana em http://localhost:3000 → dashboards "RED — obs-api" e "SLO & Error Budget — obs-api"
 ```
 
 ### Portas
@@ -91,24 +72,24 @@ docker compose --profile load up k6
 | Loki | http://localhost:3100 | API de logs |
 | Postgres | localhost:5433 | banco da app |
 
-### O que você vê
+### O que aparece
 
-- **RED — obs-api**: taxa, fração de 5xx e p95/p99 por rota (o `POST /orders` injeta ~5% de erro e cauda de latência).
-- **SLO & Error Budget**: SLI de disponibilidade/latência vs SLO, **burn rate** com limiares (1×/6×/14,4×), p95/p99 vs a linha de 300ms.
-- **Explore → Loki**: logs com `trace_id`; clique nele e o **trace** abre no Tempo, mostrando o span HTTP com a query Postgres aninhada.
+- RED — obs-api: taxa, fração de 5xx e p95/p99 por rota (o `POST /orders` injeta cerca de 5% de erro e uma cauda de latência).
+- SLO & Error Budget: SLI de disponibilidade e latência contra o SLO, o burn rate com os limiares (1×/6×/14,4×) e o p95/p99 contra a linha de 300ms.
+- Explore → Loki: logs com `trace_id`; clicando nele, o trace abre no Tempo mostrando o span HTTP com a query do Postgres aninhada.
 
-Endpoints úteis para provocar sinais: `POST /orders?fail=1` (força 500), `?delayMs=600` (força latência).
+Para provocar sinais: `POST /orders?fail=1` força um 500 e `?delayMs=600` força latência.
 
 ## Estrutura
 
 ```
-src/Api/              — Minimal API .NET 10 instrumentada (OTel SDK, na mão)
+src/Api/              Minimal API .NET 10 instrumentada com o OTel SDK
 deploy/
-  otel-collector/     — collector-config.yaml (receivers/processors/exporters)
-  prometheus/         — prometheus.yml + rules/ (recording + burn-rate)
-  tempo/ · loki/      — configs dos backends
-  grafana/            — provisioning (datasources + dashboards) + dashboards/*.json
-load/                 — k6 (tráfego com fração de erro/latência)
+  otel-collector/     collector-config.yaml (receivers, processors, exporters)
+  prometheus/         prometheus.yml + rules (recording e burn-rate)
+  tempo/ · loki/      configs dos backends
+  grafana/            provisioning (datasources + dashboards) + dashboards/*.json
+load/                 k6 (tráfego com fração de erro e latência)
 docs/adr/ · docs/runbooks/
 docker-compose.yml
 ```
@@ -117,13 +98,8 @@ docker-compose.yml
 
 - [ADR-001 — Collector no meio](docs/adr/ADR-001-collector-in-the-middle.md)
 - [ADR-002 — Stack Grafana LGTM](docs/adr/ADR-002-grafana-lgtm-stack.md)
-- [ADR-003 — Instrumentação na mão (sem Aspire)](docs/adr/ADR-003-hand-rolled-instrumentation.md)
+- [ADR-003 — Instrumentação à mão (sem Aspire)](docs/adr/ADR-003-hand-rolled-instrumentation.md)
 - [ADR-004 — RED + SLO via error budget](docs/adr/ADR-004-red-slo-error-budget.md)
 - [ADR-005 — Observabilidade como código](docs/adr/ADR-005-observability-as-code.md)
 
-> **Em produção, .NET Aspire (ou um Collector gerenciado) é uma escolha legítima.** Aqui foi
-> proposital fazer na mão — quando você sabe a mecânica, sabe configurar e debugar a mágica.
-
----
-
-_Lab de portfólio. Foco: OpenTelemetry, os 3 pilares correlacionados, SLO/error budget, operabilidade._
+Em produção, .NET Aspire ou um Collector gerenciado seriam escolhas legítimas. Fazer manualmente aqui foi proposital, para entender o que essas ferramentas resolvem por baixo.
